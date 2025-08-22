@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Contador de Códigos QR</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      text-align: center;
+      padding: 20px;
+      background: #f9f9f9;
+    }
+    #reader {
+      width: 300px;
+      margin: 20px auto;
+      display: none; /* Oculto hasta que se active la cámara */
+    }
+    #count-box {
+      margin-top: 20px;
+      font-size: 1.5em;
+      font-weight: bold;
+      color: #333;
+    }
+    button {
+      margin: 10px;
+      padding: 10px 20px;
+      font-size: 1em;
+      border: none;
+      border-radius: 8px;
+      background: #007bff;
+      color: white;
+      cursor: pointer;
+    }
+    button:hover {
+      background: #0056b3;
+    }
+    #log {
+      margin-top: 20px;
+      max-height: 200px;
+      overflow-y: auto;
+      text-align: left;
+      background: #fff;
+      padding: 10px;
+      border-radius: 8px;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+    }
+    #log p {
+      margin: 5px 0;
+      font-size: 0.9em;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>📱 Contador de QR</h1>
+  
+  <div id="count-box">
+    Escaneados únicos: <span id="count">0</span>
+  </div>
+
+  <button onclick="startScanner()">📷 Abrir cámara</button>
+  <button onclick="stopScanner()">🛑 Cerrar cámara</button>
+  <button onclick="resetCounter()">🔄 Reiniciar contador</button>
+  <button onclick="exportCSV()">⬇ Exportar CSV</button>
+
+  <div id="reader"></div>
+
+  <div id="log"></div>
+
+  <!-- Librería QR -->
+  <script src="https://unpkg.com/html5-qrcode"></script>
+  <script>
+    let scannedCodes = JSON.parse(localStorage.getItem("qrScanned")) || [];
+    document.getElementById("count").textContent = scannedCodes.length;
+
+    const readerElem = document.getElementById("reader");
+    const logElem = document.getElementById("log");
+    let html5QrCode;
+
+    function renderLog() {
+      logElem.innerHTML = "";
+      scannedCodes.forEach(item => {
+        let p = document.createElement("p");
+        p.textContent = `${item.text} - ${item.date}`;
+        logElem.appendChild(p);
+      });
+    }
+    renderLog();
+
+    function onScanSuccess(decodedText) {
+      if (!scannedCodes.some(code => code.text === decodedText)) {
+        let now = new Date().toLocaleString();
+        scannedCodes.push({ text: decodedText, date: now });
+        localStorage.setItem("qrScanned", JSON.stringify(scannedCodes));
+        document.getElementById("count").textContent = scannedCodes.length;
+        renderLog();
+      } else {
+        console.log("Código repetido ignorado:", decodedText);
+      }
+    }
+
+    async function startScanner() {
+      readerElem.style.display = "block";
+      if (!html5QrCode) {
+        html5QrCode = new Html5Qrcode("reader");
+      }
+      try {
+        await html5QrCode.start(
+          { facingMode: "environment" }, 
+          { fps: 10, qrbox: 250 }, 
+          onScanSuccess
+        );
+      } catch (err) {
+        console.error("Error al iniciar cámara:", err);
+      }
+    }
+
+    async function stopScanner() {
+      if (html5QrCode) {
+        await html5QrCode.stop();
+        readerElem.style.display = "none";
+      }
+    }
+
+    function resetCounter() {
+      scannedCodes = [];
+      localStorage.setItem("qrScanned", JSON.stringify(scannedCodes));
+      document.getElementById("count").textContent = 0;
+      renderLog();
+    }
+
+    function exportCSV() {
+      let csvContent = "data:text/csv;charset=utf-8,Texto,Fecha y Hora\n";
+      scannedCodes.forEach(item => {
+        csvContent += `${item.text},${item.date}\n`;
+      });
+      const link = document.createElement("a");
+      link.setAttribute("href", encodeURI(csvContent));
+      link.setAttribute("download", "qr_scans.csv");
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+  </script>
+
+</body>
+</html>
